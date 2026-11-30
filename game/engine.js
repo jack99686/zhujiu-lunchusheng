@@ -129,7 +129,7 @@ function join(room, name, opts) {
       shengPlayed: 0, hairenPlayed: 0, shengReceived: 0, hairenReceived: 0,
       haoxiDrawn: 0, kills: 0, missedSheng: 0
     },
-    flags: { skipTurns: 0, immuneRound: 0, noHairenFrom: [], noDrawThisTurn: false },
+    flags: { skipTurns: 0, immuneRound: 0, noHairenFrom: [], noDrawThisTurn: false, buff: false },
     ready: false
   };
   room.players.push(p);
@@ -525,8 +525,12 @@ function playCard(room, p, action) {
   if (card.id === 'h_yi_qing' && room.round < 5) throw new GameError('第 5 轮后才能使用');
   if (card.id === 'h_ji_hua' && room.round < 8) throw new GameError('第 8 轮才能使用');
 
-  const doubled = card.deck === 'sheng' && room.buff && card.id !== 's_die_buff';
-  if (doubled) room.buff = false;
+  const doubled = card.deck === 'sheng' && p.flags.buff && card.id !== 's_die_buff';
+  if (doubled) {
+    p.flags.buff = false;
+    const bi = room.tableCards.findIndex((tc) => tc.cardId === 's_die_buff' && tc.targetId === p.id);
+    if (bi >= 0) room.tableCards.splice(bi, 1);
+  }
   room.opening = false;
 
   p.hand[handKey].splice(idx, 1);
@@ -652,7 +656,7 @@ function passResponse(room, p) {
   }
 }
 
-const PERSIST = { s_ha_qi: 'permanent', s_na_wo: 'round', s_xian_fa: 'round' };
+const PERSIST = { s_ha_qi: 'permanent', s_na_wo: 'round', s_xian_fa: 'round', s_die_buff: 'buff' };
 
 function randomSpot(room) {
   return {
@@ -666,7 +670,7 @@ function addTableCard(room, card, actor, targets) {
   const persistent = PERSIST[card.id] || null;
   const spot = randomSpot(room);
   const targetId = persistent
-    ? (card.id === 's_na_wo' ? actor.id : (targets[0] ? targets[0].id : null))
+    ? ((card.id === 's_na_wo' || card.id === 's_die_buff') ? actor.id : (targets[0] ? targets[0].id : null))
     : null;
   room.tableCards.push({
     uid: 'c' + room.seq + '_' + room.tableCards.length,
@@ -1564,8 +1568,8 @@ const EFFECTS = {
   },
 
   s_die_buff({ room, actor }) {
-    room.buff = true;
-    log(room, `${actor.name} 叠了个 BUFF：下一张【出生】效果翻倍`);
+    actor.flags.buff = true;
+    log(room, `${actor.name} 叠了个 BUFF：自己下一张【出生】效果翻倍`);
   },
 
   s_ni_shi({ room, actor }) {
