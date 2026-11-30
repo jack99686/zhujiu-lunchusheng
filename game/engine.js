@@ -483,6 +483,8 @@ function playOpeningCard(room, p) {
   room.phase = 'reveal';
 }
 
+const AMPLIFIABLE = new Set(['s_xing_shan', 's_tiao_zhan', 's_da_tang', 's_xiang_yao', 's_ya_li', 's_zu_zong']);
+
 function playCard(room, p, action) {
   const card = getCard(action.cardId);
   const handKey = card.deck === 'sheng' ? 'sheng' : 'hairen';
@@ -525,11 +527,14 @@ function playCard(room, p, action) {
   if (card.id === 'h_yi_qing' && room.round < 5) throw new GameError('第 5 轮后才能使用');
   if (card.id === 'h_ji_hua' && room.round < 8) throw new GameError('第 8 轮才能使用');
 
-  const doubled = card.deck === 'sheng' && p.flags.buff && card.id !== 's_die_buff';
+  const canAmp = AMPLIFIABLE.has(card.id);
+  const doubled = card.deck === 'sheng' && p.flags.buff && canAmp;
   if (doubled) {
     p.flags.buff = false;
     const bi = room.tableCards.findIndex((tc) => tc.cardId === 's_die_buff' && tc.targetId === p.id);
     if (bi >= 0) room.tableCards.splice(bi, 1);
+  } else if (card.deck === 'sheng' && p.flags.buff && !canAmp) {
+    log(room, `【${card.name}】不受增幅影响，${p.name} 的 BUFF 保留`);
   }
   room.opening = false;
 
@@ -1569,7 +1574,7 @@ const EFFECTS = {
 
   s_die_buff({ room, actor }) {
     actor.flags.buff = true;
-    log(room, `${actor.name} 叠了个 BUFF：自己下一张【出生】效果翻倍`);
+    log(room, `${actor.name} 叠了个 BUFF：下一张可增幅的【出生】效果翻倍`);
   },
 
   s_ni_shi({ room, actor }) {
