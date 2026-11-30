@@ -1,0 +1,7 @@
+node_modules/
+.ssh/
+tools/
+screenshots/
+audio/original/
+*.log
+.start-bg.*
