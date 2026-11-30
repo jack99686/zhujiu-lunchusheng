@@ -129,7 +129,7 @@ function join(room, name, opts) {
       shengPlayed: 0, hairenPlayed: 0, shengReceived: 0, hairenReceived: 0,
       haoxiDrawn: 0, kills: 0, missedSheng: 0
     },
-    flags: { skipTurns: 0, immuneRound: 0, noHairenFrom: [], noDrawThisTurn: false, buff: false },
+    flags: { skipTurns: 0, immuneRound: 0, immuneUntilRound: 0, noHairenFrom: [], noDrawThisTurn: false, buffMult: 1, bindUntilRound: 0 },
     ready: false
   };
   room.players.push(p);
@@ -248,8 +248,7 @@ function startTurn(room) {
   room.turnCtx = { shengPlayed: false, givers: [], turnIndex: room.turnPos || 0 };
   p.flags.noDrawThisTurn = false;
   // 先发制人：本回合内被束缚，轮到自己时直接跳过
-  if (p.flags.bindRound === room.round) {
-    p.flags.bindRound = 0;
+  if (p.flags.bindUntilRound >= room.round) {
     log(room, `${p.name} 被束缚，本回合无法行动`);
     stepTurn(room);
     return;
@@ -310,7 +309,7 @@ function drawHaoxi(room, p, reason, opts) {
     log(room, '【好似】牌库抽空了');
     return;
   }
-  if (p.flags.immuneRound === room.round) {
+  if (p.flags.immuneUntilRound >= room.round) {
     log(room, `${p.name} 免疫了这次【好似】（${reason}）`);
     return;
   }
@@ -483,7 +482,10 @@ function playOpeningCard(room, p) {
   room.phase = 'reveal';
 }
 
-const AMPLIFIABLE = new Set(['s_xing_shan', 's_tiao_zhan', 's_da_tang', 's_xiang_yao', 's_ya_li', 's_zu_zong']);
+const AMPLIFIABLE = new Set([
+  's_xing_shan', 's_tiao_zhan', 's_da_tang', 's_xiang_yao', 's_ya_li', 's_zu_zong',
+  's_ni_shi', 's_na_wo', 's_xian_fa'
+]);
 
 function playCard(room, p, action) {
   const card = getCard(action.cardId);
@@ -528,12 +530,12 @@ function playCard(room, p, action) {
   if (card.id === 'h_ji_hua' && room.round < 8) throw new GameError('第 8 轮才能使用');
 
   const canAmp = AMPLIFIABLE.has(card.id);
-  const doubled = card.deck === 'sheng' && p.flags.buff && canAmp;
-  if (doubled) {
-    p.flags.buff = false;
-    const bi = room.tableCards.findIndex((tc) => tc.cardId === 's_die_buff' && tc.targetId === p.id);
-    if (bi >= 0) room.tableCards.splice(bi, 1);
-  } else if (card.deck === 'sheng' && p.flags.buff && !canAmp) {
+  const buffMult = p.flags.buffMult || 1;
+  const useBuff = card.deck === 'sheng' && card.id !== 's_die_buff' && buffMult > 1 && canAmp;
+  if (useBuff) {
+    p.flags.buffMult = 1;
+    room.tableCards = room.tableCards.filter((tc) => !(tc.cardId === 's_die_buff' && tc.targetId === p.id));
+  } else if (card.deck === 'sheng' && card.id !== 's_die_buff' && buffMult > 1 && !canAmp) {
     log(room, `【${card.name}】不受增幅影响，${p.name} 的 BUFF 保留`);
   }
   room.opening = false;
@@ -560,7 +562,7 @@ function playCard(room, p, action) {
     rootOriginalTargets: targets.map((t) => t.id),
     stage: 'back',
     responseMs: room.settings.responseMs,
-    mult: doubled ? 2 : 1,
+    mult: useBuff ? buffMult : 1,
     action: { guess: action.guess, choice: action.choice },
     passed: [],
     createdAt: Date.now()
@@ -1573,12 +1575,12 @@ const EFFECTS = {
   },
 
   s_die_buff({ room, actor }) {
-    actor.flags.buff = true;
-    log(room, `${actor.name} 叠了个 BUFF：下一张可增幅的【出生】效果翻倍`);
+    actor.flags.buffMult = (actor.flags.buffMult || 1) * 2;
+    log(room, `${actor.name} 叠了个 BUFF：下一张可增幅的【出生】变为 ${actor.flags.buffMult} 倍`);
   },
 
-  s_ni_shi({ room, actor }) {
-    drawHairen(room, actor, 1, '你是出生吗');
+  s_ni_shi({ room, actor, mult }) {
+    drawHairen(room, actor, 1 * (mult || 1), '你是出生吗');
   },
 
   s_ha_qi({ room, actor, target }) {
@@ -1634,9 +1636,10 @@ const EFFECTS = {
     }
   },
 
-  s_na_wo({ room, actor }) {
-    actor.flags.immuneRound = room.round;
-    log(room, `${actor.name} 这回合免疫一切【害人精】与【好似】`);
+  s_na_wo({ room, actor, mult }) {
+    const rounds = Math.max(1, mult || 1);
+    actor.flags.immuneUntilRound = Math.max(actor.flags.immuneUntilRound || 0, room.round + rounds - 1);
+    log(room, `${actor.name} 接下来 ${rounds} 回合免疫一切【害人精】与【好似】`);
   },
 
   s_hao_ren({ room, actor }) {
@@ -1646,7 +1649,7 @@ const EFFECTS = {
   },
 
   s_zu_zong({ room, actor, mult }) {
-    for (let i = 0; i < 2 * mult; i++) if (actor.alive) drawHaoxi(room, actor, '祖宗发射器');
+    for (let i = 0; i < 3 * mult; i++) if (actor.alive) drawHaoxi(room, actor, '祖宗发射器');
     if (!actor.alive || room.phase === 'ended') return;
     const cards = actor.hand.sheng.slice();
     actor.hand.sheng = [];
@@ -1670,9 +1673,10 @@ const EFFECTS = {
     log(room, `${actor.name} 把 ${cards.length} 张【出生】分了：其他人各 ${per} 张，自己留 ${cards.length - idx} 张`);
   },
 
-  s_xian_fa({ room, target }) {
-    target.flags.bindRound = room.round;
-    log(room, `${target.name} 被先发制人，本回合剩余时间内无法行动`);
+  s_xian_fa({ room, target, mult }) {
+    const rounds = Math.max(1, mult || 1);
+    target.flags.bindUntilRound = Math.max(target.flags.bindUntilRound || 0, room.round + rounds - 1);
+    log(room, `${target.name} 被先发制人，接下来 ${rounds} 回合无法行动`);
   },
 
   // ── 害人精 ──
