@@ -39,7 +39,7 @@ const CARDS = [
   },
   {
     id: 's_die_buff', deck: 'sheng', name: '叠个BUFF', count: 2, target: 'none',
-    text: '使你的下一张【出生】效果翻倍。'
+    text: '使你的下一张可增幅的【出生】效果翻倍；不可增幅的牌不会消耗它。'
   },
   {
     id: 's_ni_shi', deck: 'sheng', name: '你是出生吗？', count: 4, target: 'none',
