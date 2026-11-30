@@ -1,0 +1,13 @@
+{
+  "name": "zhujiu-lun-chusheng",
+  "version": "0.1.0",
+  "private": true,
+  "description": "煮酒论出生 · 联机版",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

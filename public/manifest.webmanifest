@@ -1,0 +1,19 @@
+{
+  "name": "煮酒论出生",
+  "short_name": "煮酒",
+  "description": "一桌人，三副牌，谁先破防谁先出局。",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0d12",
+  "theme_color": "#0b0d12",
+  "icons": [
+    {
+      "src": "/img/backs/back-sheng.jpg",
+      "sizes": "720x1075",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}
