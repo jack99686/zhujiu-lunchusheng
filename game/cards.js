@@ -39,7 +39,7 @@ const CARDS = [
   },
   {
     id: 's_die_buff', deck: 'sheng', name: '叠个BUFF', count: 2, target: 'none',
-    text: '使你的下一张可增幅的【出生】效果翻倍；不可增幅的牌不会消耗它。'
+    text: '使你的下一张可增幅的【出生】效果翻倍；可以叠加（2 倍→4 倍→8 倍）；不可增幅的牌不会消耗它。'
   },
   {
     id: 's_ni_shi', deck: 'sheng', name: '你是出生吗？', count: 4, target: 'none',
@@ -71,7 +71,7 @@ const CARDS = [
   },
   {
     id: 's_zu_zong', deck: 'sheng', name: '祖宗发射器', count: 2, target: 'none',
-    text: '抽 2 张【好似】，若未出局则将自己的【出生】均匀地分配给在场所有人（包括你本人）。'
+    text: '抽 3 张【好似】，若未出局则将自己的【出生】均匀地分配给在场所有人（包括你本人）。'
   },
   {
     id: 's_xian_fa', deck: 'sheng', name: '先发制人', count: 3, target: 'one',
