@@ -712,7 +712,8 @@ function sheetHtml() {
 
   let targetHtml = '';
   if (need > 0) {
-    targetHtml = `<div class="targets">${aliveOthers().map((p) => {
+    const pool = c.id === 's_mo_tou' ? S.st.players.filter((p) => p.alive) : aliveOthers();
+    targetHtml = `<div class="targets">${pool.map((p) => {
       const on = targets.includes(p.id);
       const full = !on && targets.length >= need;
       return `<button class="target ${on ? 'on' : ''}" data-target="${p.id}" ${full ? 'disabled' : ''}>${esc(p.name)}</button>`;
